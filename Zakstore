@@ -1,0 +1,837 @@
+import { useState, useEffect, useRef } from "react";
+
+// ── DATA ──────────────────────────────────────────────────────────────────
+const BRAND = "VÔME";
+const TAGLINE = "Porté avec intention.";
+
+const products = [
+  { id: 1, name: "Manteau Oversized", category: "Manteaux", price: 189, oldPrice: 240, tag: "Bestseller",
+    color: "#c8bfb0", desc: "Coupe oversize structurée, laine mélangée premium. Tombé irréprochable, chaleur discrète.", sizes: ["XS","S","M","L","XL"], images: ["#d4ccc2","#bfb8ad"] },
+  { id: 2, name: "Blazer Crème", category: "Vestes", price: 149, tag: "Nouveau",
+    color: "#e8e0d4", desc: "Blazer ajusté en sergé de coton. La pièce structurante de toute garde-robe minimaliste.", sizes: ["XS","S","M","L"], images: ["#ede8e0","#d9d3c8"] },
+  { id: 3, name: "Pantalon Tailleur", category: "Bas", price: 119,
+    color: "#4a4a4a", desc: "Coupe droite taille haute. Tissu fluide anti-froissé. Du bureau au dîner.", sizes: ["XS","S","M","L","XL"], images: ["#555","#3a3a3a"] },
+  { id: 4, name: "Robe Midi Sable", category: "Robes", price: 135, tag: "Nouveau",
+    color: "#c9b99a", desc: "Robe midi en viscose douce. Silhouette épurée, longueur parfaite.", sizes: ["XS","S","M","L"], images: ["#d4c4a8","#bfab8e"] },
+  { id: 5, name: "Pull Col Roulé", category: "Hauts", price: 89,
+    color: "#2c2c2c", desc: "Col roulé fin en maille côtelée. L'essentiel de la saison froide.", sizes: ["XS","S","M","L","XL"], images: ["#333","#222"] },
+  { id: 6, name: "Chemise Lin", category: "Hauts", price: 99, oldPrice: 129,
+    color: "#e2dbd0", desc: "Lin lavé 100% naturel. Coupe déstructurée, légèreté absolue.", sizes: ["XS","S","M","L","XL"], images: ["#e8e2d8","#d8d0c4"] },
+];
+
+const categories = ["Tout", "Manteaux", "Vestes", "Bas", "Robes", "Hauts"];
+
+// ── CART STORE ────────────────────────────────────────────────────────────
+function useCart() {
+  const [items, setItems] = useState([]);
+  const add = (product, size) => {
+    setItems(prev => {
+      const key = `${product.id}-${size}`;
+      const ex = prev.find(i => i.key === key);
+      if (ex) return prev.map(i => i.key === key ? { ...i, qty: i.qty + 1 } : i);
+      return [...prev, { key, product, size, qty: 1 }];
+    });
+  };
+  const remove = (key) => setItems(prev => prev.filter(i => i.key !== key));
+  const update = (key, qty) => {
+    if (qty < 1) return remove(key);
+    setItems(prev => prev.map(i => i.key === key ? { ...i, qty } : i));
+  };
+  const total = items.reduce((s, i) => s + i.product.price * i.qty, 0);
+  const count = items.reduce((s, i) => s + i.qty, 0);
+  return { items, add, remove, update, total, count };
+}
+
+// ── PRODUCT CARD ──────────────────────────────────────────────────────────
+function ProductCard({ product, onClick }) {
+  const [hovered, setHovered] = useState(false);
+  return (
+    <div
+      onClick={() => onClick(product)}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      style={{
+        cursor: "pointer",
+        transition: "transform 0.4s cubic-bezier(0.25,0.46,0.45,0.94)",
+        transform: hovered ? "translateY(-6px)" : "translateY(0)",
+      }}
+    >
+      {/* Image placeholder */}
+      <div style={{
+        position: "relative",
+        background: `linear-gradient(160deg, ${product.images[0]}, ${product.images[1]})`,
+        aspectRatio: "3/4",
+        marginBottom: "16px",
+        overflow: "hidden",
+      }}>
+        {product.tag && (
+          <div style={{
+            position: "absolute", top: "14px", left: "14px",
+            background: "#1a1a1a", color: "#fff",
+            fontSize: "10px", fontFamily: "'Cormorant Garamond', serif",
+            letterSpacing: "2px", padding: "4px 10px",
+            textTransform: "uppercase",
+          }}>{product.tag}</div>
+        )}
+        <div style={{
+          position: "absolute", inset: 0,
+          background: "rgba(0,0,0,0)",
+          transition: "background 0.3s",
+          ...(hovered ? { background: "rgba(0,0,0,0.08)" } : {}),
+          display: "flex", alignItems: "center", justifyContent: "center",
+        }}>
+          {hovered && (
+            <div style={{
+              border: "1px solid rgba(255,255,255,0.8)",
+              color: "#fff", padding: "10px 24px",
+              fontSize: "11px", letterSpacing: "3px",
+              fontFamily: "'Cormorant Garamond', serif",
+              textTransform: "uppercase",
+              background: "rgba(0,0,0,0.2)",
+              backdropFilter: "blur(4px)",
+            }}>Voir le produit</div>
+          )}
+        </div>
+      </div>
+      {/* Info */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+        <div>
+          <div style={{ fontSize: "11px", color: "#999", letterSpacing: "2px", marginBottom: "4px",
+            fontFamily: "'Cormorant Garamond', serif", textTransform: "uppercase" }}>
+            {product.category}
+          </div>
+          <div style={{ fontSize: "15px", color: "#1a1a1a", fontFamily: "'Cormorant Garamond', serif",
+            fontWeight: "600", letterSpacing: "0.5px" }}>
+            {product.name}
+          </div>
+        </div>
+        <div style={{ textAlign: "right" }}>
+          {product.oldPrice && (
+            <div style={{ fontSize: "12px", color: "#bbb", textDecoration: "line-through",
+              fontFamily: "'Cormorant Garamond', serif" }}>{product.oldPrice}€</div>
+          )}
+          <div style={{ fontSize: "16px", color: "#1a1a1a", fontFamily: "'Cormorant Garamond', serif",
+            fontWeight: "700" }}>{product.price}€</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── NAV ───────────────────────────────────────────────────────────────────
+function Nav({ page, setPage, cartCount, setCartOpen }) {
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const h = () => setScrolled(window.scrollY > 40);
+    window.addEventListener("scroll", h);
+    return () => window.removeEventListener("scroll", h);
+  }, []);
+
+  return (
+    <nav style={{
+      position: "fixed", top: 0, left: 0, right: 0, zIndex: 100,
+      background: scrolled ? "rgba(250,248,245,0.96)" : "transparent",
+      backdropFilter: scrolled ? "blur(12px)" : "none",
+      borderBottom: scrolled ? "1px solid rgba(0,0,0,0.06)" : "none",
+      transition: "all 0.4s ease",
+      padding: "0 40px",
+    }}>
+      <div style={{
+        maxWidth: "1200px", margin: "0 auto",
+        height: "68px", display: "flex",
+        alignItems: "center", justifyContent: "space-between",
+      }}>
+        {/* Logo */}
+        <div
+          onClick={() => setPage("home")}
+          style={{
+            fontFamily: "'Cormorant Garamond', serif",
+            fontSize: "28px", fontWeight: "700",
+            letterSpacing: "8px", color: "#1a1a1a",
+            cursor: "pointer", textTransform: "uppercase",
+          }}
+        >{BRAND}</div>
+
+        {/* Links */}
+        <div style={{ display: "flex", gap: "36px" }}>
+          {[["home","Accueil"],["catalogue","Collection"]].map(([p, label]) => (
+            <span
+              key={p}
+              onClick={() => setPage(p)}
+              style={{
+                fontFamily: "'Cormorant Garamond', serif",
+                fontSize: "13px", letterSpacing: "2px",
+                textTransform: "uppercase", cursor: "pointer",
+                color: page === p ? "#1a1a1a" : "#888",
+                borderBottom: page === p ? "1px solid #1a1a1a" : "1px solid transparent",
+                paddingBottom: "2px",
+                transition: "all 0.2s",
+              }}
+            >{label}</span>
+          ))}
+        </div>
+
+        {/* Cart */}
+        <div
+          onClick={() => setCartOpen(true)}
+          style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: "8px" }}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1a1a1a" strokeWidth="1.5">
+            <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/>
+            <line x1="3" y1="6" x2="21" y2="6"/>
+            <path d="M16 10a4 4 0 01-8 0"/>
+          </svg>
+          {cartCount > 0 && (
+            <span style={{
+              background: "#1a1a1a", color: "#fff",
+              borderRadius: "50%", width: "18px", height: "18px",
+              fontSize: "10px", display: "flex", alignItems: "center", justifyContent: "center",
+              fontFamily: "'Cormorant Garamond', serif",
+            }}>{cartCount}</span>
+          )}
+        </div>
+      </div>
+    </nav>
+  );
+}
+
+// ── HOME PAGE ─────────────────────────────────────────────────────────────
+function HomePage({ setPage, setSelected, cart }) {
+  return (
+    <div>
+      {/* Hero */}
+      <div style={{
+        height: "100vh", position: "relative",
+        background: "linear-gradient(160deg, #f0ece4 0%, #e8e0d4 50%, #ddd5c8 100%)",
+        display: "flex", alignItems: "center",
+        overflow: "hidden",
+      }}>
+        {/* Texture grain */}
+        <div style={{
+          position: "absolute", inset: 0, opacity: 0.03,
+          backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E")`,
+          backgroundSize: "200px",
+        }} />
+
+        {/* Vertical text */}
+        <div style={{
+          position: "absolute", left: "40px", top: "50%",
+          transform: "translateY(-50%) rotate(-90deg)",
+          transformOrigin: "center center",
+          fontFamily: "'Cormorant Garamond', serif",
+          fontSize: "11px", letterSpacing: "4px",
+          color: "#aaa", textTransform: "uppercase",
+          whiteSpace: "nowrap",
+        }}>Collection Printemps — 2025</div>
+
+        <div style={{ maxWidth: "1200px", margin: "0 auto", padding: "0 80px", width: "100%" }}>
+          <div style={{
+            fontFamily: "'Cormorant Garamond', serif",
+            fontSize: "13px", letterSpacing: "5px",
+            color: "#888", textTransform: "uppercase",
+            marginBottom: "24px",
+            animation: "fadeUp 0.8s ease both",
+          }}>Nouvelle Collection</div>
+
+          <h1 style={{
+            fontFamily: "'Cormorant Garamond', serif",
+            fontSize: "clamp(64px, 10vw, 120px)",
+            fontWeight: "300", color: "#1a1a1a",
+            lineHeight: "0.95", letterSpacing: "-2px",
+            marginBottom: "32px",
+            animation: "fadeUp 0.8s 0.1s ease both",
+          }}>
+            L'essentiel,<br />
+            <em style={{ fontStyle: "italic", fontWeight: "600" }}>redéfini.</em>
+          </h1>
+
+          <p style={{
+            fontFamily: "'Cormorant Garamond', serif",
+            fontSize: "18px", color: "#666",
+            maxWidth: "420px", lineHeight: "1.7",
+            marginBottom: "48px",
+            animation: "fadeUp 0.8s 0.2s ease both",
+          }}>{TAGLINE} Des pièces pensées pour durer, conçues pour être portées au quotidien.</p>
+
+          <div style={{ display: "flex", gap: "16px", animation: "fadeUp 0.8s 0.3s ease both" }}>
+            <button
+              onClick={() => setPage("catalogue")}
+              style={{
+                background: "#1a1a1a", color: "#faf8f5",
+                border: "none", padding: "16px 40px",
+                fontFamily: "'Cormorant Garamond', serif",
+                fontSize: "13px", letterSpacing: "3px",
+                textTransform: "uppercase", cursor: "pointer",
+                transition: "all 0.3s",
+              }}
+              onMouseEnter={e => { e.target.style.background = "#333"; }}
+              onMouseLeave={e => { e.target.style.background = "#1a1a1a"; }}
+            >Découvrir</button>
+            <button
+              onClick={() => setPage("catalogue")}
+              style={{
+                background: "transparent", color: "#1a1a1a",
+                border: "1px solid #1a1a1a", padding: "16px 40px",
+                fontFamily: "'Cormorant Garamond', serif",
+                fontSize: "13px", letterSpacing: "3px",
+                textTransform: "uppercase", cursor: "pointer",
+              }}
+            >Voir tout</button>
+          </div>
+        </div>
+
+        {/* Scroll indicator */}
+        <div style={{
+          position: "absolute", bottom: "40px", left: "50%",
+          transform: "translateX(-50%)",
+          display: "flex", flexDirection: "column",
+          alignItems: "center", gap: "8px",
+        }}>
+          <div style={{
+            fontFamily: "'Cormorant Garamond', serif",
+            fontSize: "10px", letterSpacing: "3px", color: "#aaa",
+            textTransform: "uppercase",
+          }}>Défiler</div>
+          <div style={{
+            width: "1px", height: "40px",
+            background: "linear-gradient(to bottom, #aaa, transparent)",
+            animation: "pulse 2s infinite",
+          }} />
+        </div>
+      </div>
+
+      {/* Featured products */}
+      <div style={{ background: "#faf8f5", padding: "100px 40px" }}>
+        <div style={{ maxWidth: "1200px", margin: "0 auto" }}>
+          <div style={{
+            display: "flex", justifyContent: "space-between",
+            alignItems: "flex-end", marginBottom: "60px",
+          }}>
+            <div>
+              <div style={{
+                fontFamily: "'Cormorant Garamond', serif",
+                fontSize: "12px", letterSpacing: "4px",
+                color: "#aaa", textTransform: "uppercase", marginBottom: "12px",
+              }}>Sélection</div>
+              <h2 style={{
+                fontFamily: "'Cormorant Garamond', serif",
+                fontSize: "42px", fontWeight: "400",
+                color: "#1a1a1a", letterSpacing: "-0.5px",
+              }}>Pièces du moment</h2>
+            </div>
+            <span
+              onClick={() => setPage("catalogue")}
+              style={{
+                fontFamily: "'Cormorant Garamond', serif",
+                fontSize: "13px", letterSpacing: "2px",
+                color: "#888", textTransform: "uppercase",
+                cursor: "pointer", borderBottom: "1px solid #888",
+                paddingBottom: "2px",
+              }}
+            >Voir tout →</span>
+          </div>
+
+          <div style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
+            gap: "40px",
+          }}>
+            {products.slice(0, 3).map(p => (
+              <ProductCard key={p.id} product={p} onClick={prod => {
+                setSelected(prod); setPage("product");
+              }} />
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Banner */}
+      <div style={{
+        background: "#1a1a1a", padding: "80px 40px",
+        textAlign: "center",
+      }}>
+        <div style={{
+          fontFamily: "'Cormorant Garamond', serif",
+          fontSize: "12px", letterSpacing: "5px",
+          color: "#666", textTransform: "uppercase", marginBottom: "20px",
+        }}>Notre philosophie</div>
+        <div style={{
+          fontFamily: "'Cormorant Garamond', serif",
+          fontSize: "clamp(28px, 4vw, 52px)",
+          fontWeight: "300", color: "#faf8f5",
+          letterSpacing: "-0.5px", lineHeight: "1.2",
+          maxWidth: "700px", margin: "0 auto 32px",
+          fontStyle: "italic",
+        }}>"Moins, mais mieux. Chaque pièce pensée pour traverser les saisons."</div>
+        <div style={{
+          fontFamily: "'Cormorant Garamond', serif",
+          fontSize: "13px", color: "#555",
+          letterSpacing: "2px", textTransform: "uppercase",
+        }}>— {BRAND}</div>
+      </div>
+
+      <style>{`
+        @keyframes fadeUp {
+          from { opacity: 0; transform: translateY(24px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes pulse {
+          0%, 100% { opacity: 1; }
+          50% { opacity: 0.3; }
+        }
+      `}</style>
+    </div>
+  );
+}
+
+// ── CATALOGUE ─────────────────────────────────────────────────────────────
+function CataloguePage({ setSelected, setPage }) {
+  const [cat, setCat] = useState("Tout");
+  const [sort, setSort] = useState("default");
+
+  const filtered = products
+    .filter(p => cat === "Tout" || p.category === cat)
+    .sort((a, b) => sort === "asc" ? a.price - b.price : sort === "desc" ? b.price - a.price : 0);
+
+  return (
+    <div style={{ background: "#faf8f5", minHeight: "100vh", paddingTop: "100px" }}>
+      <div style={{ maxWidth: "1200px", margin: "0 auto", padding: "40px" }}>
+
+        {/* Header */}
+        <div style={{ marginBottom: "60px" }}>
+          <div style={{
+            fontFamily: "'Cormorant Garamond', serif",
+            fontSize: "12px", letterSpacing: "4px",
+            color: "#aaa", textTransform: "uppercase", marginBottom: "12px",
+          }}>VÔME — Collection</div>
+          <h1 style={{
+            fontFamily: "'Cormorant Garamond', serif",
+            fontSize: "52px", fontWeight: "400",
+            color: "#1a1a1a", letterSpacing: "-0.5px",
+          }}>Toutes les pièces</h1>
+        </div>
+
+        {/* Filters */}
+        <div style={{
+          display: "flex", justifyContent: "space-between",
+          alignItems: "center", marginBottom: "48px",
+          borderBottom: "1px solid #e8e4de", paddingBottom: "20px",
+          flexWrap: "wrap", gap: "16px",
+        }}>
+          <div style={{ display: "flex", gap: "24px", flexWrap: "wrap" }}>
+            {categories.map(c => (
+              <span
+                key={c}
+                onClick={() => setCat(c)}
+                style={{
+                  fontFamily: "'Cormorant Garamond', serif",
+                  fontSize: "13px", letterSpacing: "2px",
+                  textTransform: "uppercase", cursor: "pointer",
+                  color: cat === c ? "#1a1a1a" : "#aaa",
+                  borderBottom: cat === c ? "1px solid #1a1a1a" : "1px solid transparent",
+                  paddingBottom: "2px", transition: "all 0.2s",
+                }}
+              >{c}</span>
+            ))}
+          </div>
+          <select
+            value={sort}
+            onChange={e => setSort(e.target.value)}
+            style={{
+              fontFamily: "'Cormorant Garamond', serif",
+              fontSize: "13px", letterSpacing: "1px",
+              border: "1px solid #e0dbd4", background: "transparent",
+              padding: "8px 16px", color: "#666", cursor: "pointer",
+              outline: "none",
+            }}
+          >
+            <option value="default">Trier par</option>
+            <option value="asc">Prix croissant</option>
+            <option value="desc">Prix décroissant</option>
+          </select>
+        </div>
+
+        {/* Grid */}
+        <div style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
+          gap: "48px 40px",
+        }}>
+          {filtered.map(p => (
+            <ProductCard key={p.id} product={p} onClick={prod => {
+              setSelected(prod); setPage("product");
+            }} />
+          ))}
+        </div>
+
+        {/* Count */}
+        <div style={{
+          marginTop: "60px", textAlign: "center",
+          fontFamily: "'Cormorant Garamond', serif",
+          fontSize: "13px", color: "#aaa", letterSpacing: "2px",
+        }}>{filtered.length} pièce{filtered.length > 1 ? "s" : ""}</div>
+      </div>
+    </div>
+  );
+}
+
+// ── PRODUCT PAGE ───────────────────────────────────────────────────────────
+function ProductPage({ product, cart, setPage }) {
+  const [size, setSize] = useState(null);
+  const [added, setAdded] = useState(false);
+  const [imgIdx, setImgIdx] = useState(0);
+
+  const handleAdd = () => {
+    if (!size) return;
+    cart.add(product, size);
+    setAdded(true);
+    setTimeout(() => setAdded(false), 2000);
+  };
+
+  return (
+    <div style={{ background: "#faf8f5", minHeight: "100vh", paddingTop: "100px" }}>
+      <div style={{ maxWidth: "1200px", margin: "0 auto", padding: "40px" }}>
+
+        {/* Breadcrumb */}
+        <div style={{
+          fontFamily: "'Cormorant Garamond', serif",
+          fontSize: "12px", letterSpacing: "2px",
+          color: "#aaa", textTransform: "uppercase",
+          marginBottom: "48px", display: "flex", gap: "12px",
+        }}>
+          <span onClick={() => setPage("home")} style={{ cursor: "pointer" }}>Accueil</span>
+          <span>—</span>
+          <span onClick={() => setPage("catalogue")} style={{ cursor: "pointer" }}>Collection</span>
+          <span>—</span>
+          <span style={{ color: "#1a1a1a" }}>{product.name}</span>
+        </div>
+
+        <div style={{
+          display: "grid", gridTemplateColumns: "1fr 1fr",
+          gap: "80px", alignItems: "start",
+        }}>
+          {/* Images */}
+          <div>
+            <div
+              onClick={() => setImgIdx(i => (i + 1) % product.images.length)}
+              style={{
+                background: `linear-gradient(160deg, ${product.images[imgIdx]}, ${product.images[(imgIdx+1)%product.images.length]})`,
+                aspectRatio: "3/4", marginBottom: "16px",
+                cursor: "pointer", position: "relative",
+                transition: "background 0.4s ease",
+              }}
+            >
+              <div style={{
+                position: "absolute", bottom: "20px", right: "20px",
+                fontFamily: "'Cormorant Garamond', serif",
+                fontSize: "10px", letterSpacing: "2px",
+                color: "rgba(255,255,255,0.6)", textTransform: "uppercase",
+              }}>Cliquer pour changer</div>
+            </div>
+            <div style={{ display: "flex", gap: "12px" }}>
+              {product.images.map((img, i) => (
+                <div
+                  key={i}
+                  onClick={() => setImgIdx(i)}
+                  style={{
+                    width: "80px", aspectRatio: "1",
+                    background: img,
+                    cursor: "pointer",
+                    border: imgIdx === i ? "2px solid #1a1a1a" : "2px solid transparent",
+                    transition: "border 0.2s",
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* Info */}
+          <div style={{ paddingTop: "20px" }}>
+            <div style={{
+              fontFamily: "'Cormorant Garamond', serif",
+              fontSize: "12px", letterSpacing: "3px",
+              color: "#aaa", textTransform: "uppercase", marginBottom: "12px",
+            }}>{product.category}</div>
+            <h1 style={{
+              fontFamily: "'Cormorant Garamond', serif",
+              fontSize: "42px", fontWeight: "600",
+              color: "#1a1a1a", letterSpacing: "-0.5px",
+              marginBottom: "16px",
+            }}>{product.name}</h1>
+
+            <div style={{ display: "flex", gap: "12px", alignItems: "baseline", marginBottom: "32px" }}>
+              <span style={{
+                fontFamily: "'Cormorant Garamond', serif",
+                fontSize: "32px", fontWeight: "700", color: "#1a1a1a",
+              }}>{product.price}€</span>
+              {product.oldPrice && (
+                <span style={{
+                  fontFamily: "'Cormorant Garamond', serif",
+                  fontSize: "20px", color: "#bbb", textDecoration: "line-through",
+                }}>{product.oldPrice}€</span>
+              )}
+            </div>
+
+            <p style={{
+              fontFamily: "'Cormorant Garamond', serif",
+              fontSize: "17px", color: "#666",
+              lineHeight: "1.8", marginBottom: "40px",
+            }}>{product.desc}</p>
+
+            {/* Sizes */}
+            <div style={{ marginBottom: "32px" }}>
+              <div style={{
+                fontFamily: "'Cormorant Garamond', serif",
+                fontSize: "12px", letterSpacing: "3px",
+                color: "#aaa", textTransform: "uppercase", marginBottom: "16px",
+              }}>Taille {size && `— ${size}`}</div>
+              <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                {product.sizes.map(s => (
+                  <button
+                    key={s}
+                    onClick={() => setSize(s)}
+                    style={{
+                      width: "48px", height: "48px",
+                      border: size === s ? "2px solid #1a1a1a" : "1px solid #ddd",
+                      background: size === s ? "#1a1a1a" : "transparent",
+                      color: size === s ? "#fff" : "#666",
+                      fontFamily: "'Cormorant Garamond', serif",
+                      fontSize: "13px", cursor: "pointer",
+                      transition: "all 0.2s",
+                    }}
+                  >{s}</button>
+                ))}
+              </div>
+            </div>
+
+            <button
+              onClick={handleAdd}
+              disabled={!size}
+              style={{
+                width: "100%", padding: "18px",
+                background: added ? "#2d6a4f" : size ? "#1a1a1a" : "#ccc",
+                color: "#fff", border: "none",
+                fontFamily: "'Cormorant Garamond', serif",
+                fontSize: "14px", letterSpacing: "3px",
+                textTransform: "uppercase", cursor: size ? "pointer" : "not-allowed",
+                transition: "all 0.3s",
+              }}
+            >{added ? "✓ Ajouté au panier" : !size ? "Sélectionner une taille" : "Ajouter au panier"}</button>
+
+            <div style={{
+              marginTop: "32px", paddingTop: "32px",
+              borderTop: "1px solid #e8e4de",
+              display: "flex", flexDirection: "column", gap: "12px",
+            }}>
+              {["Livraison offerte dès 150€", "Retours gratuits sous 30 jours", "Paiement sécurisé"].map(info => (
+                <div key={info} style={{
+                  fontFamily: "'Cormorant Garamond', serif",
+                  fontSize: "13px", color: "#888",
+                  display: "flex", gap: "10px", alignItems: "center",
+                }}>
+                  <span style={{ color: "#1a1a1a" }}>—</span> {info}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── CART DRAWER ────────────────────────────────────────────────────────────
+function CartDrawer({ cart, open, onClose, setPage }) {
+  const [checkout, setCheckout] = useState(false);
+
+  return (
+    <>
+      {/* Overlay */}
+      {open && (
+        <div
+          onClick={onClose}
+          style={{
+            position: "fixed", inset: 0, zIndex: 200,
+            background: "rgba(0,0,0,0.3)",
+            backdropFilter: "blur(2px)",
+          }}
+        />
+      )}
+
+      {/* Drawer */}
+      <div style={{
+        position: "fixed", top: 0, right: 0, bottom: 0,
+        width: "min(480px, 100vw)", zIndex: 201,
+        background: "#faf8f5",
+        boxShadow: "-20px 0 60px rgba(0,0,0,0.1)",
+        transform: open ? "translateX(0)" : "translateX(100%)",
+        transition: "transform 0.4s cubic-bezier(0.25,0.46,0.45,0.94)",
+        display: "flex", flexDirection: "column",
+      }}>
+        {!checkout ? (
+          <>
+            {/* Header */}
+            <div style={{
+              padding: "28px 32px",
+              borderBottom: "1px solid #e8e4de",
+              display: "flex", justifyContent: "space-between", alignItems: "center",
+            }}>
+              <div>
+                <div style={{
+                  fontFamily: "'Cormorant Garamond', serif",
+                  fontSize: "12px", letterSpacing: "3px",
+                  color: "#aaa", textTransform: "uppercase", marginBottom: "4px",
+                }}>Votre sélection</div>
+                <div style={{
+                  fontFamily: "'Cormorant Garamond', serif",
+                  fontSize: "24px", fontWeight: "600", color: "#1a1a1a",
+                }}>Panier ({cart.count})</div>
+              </div>
+              <button onClick={onClose} style={{
+                background: "none", border: "none", cursor: "pointer",
+                fontSize: "24px", color: "#888",
+              }}>×</button>
+            </div>
+
+            {/* Items */}
+            <div style={{ flex: 1, overflowY: "auto", padding: "24px 32px" }}>
+              {cart.items.length === 0 ? (
+                <div style={{
+                  textAlign: "center", paddingTop: "80px",
+                  fontFamily: "'Cormorant Garamond', serif",
+                  fontSize: "18px", color: "#aaa", fontStyle: "italic",
+                }}>Votre panier est vide</div>
+              ) : (
+                cart.items.map(item => (
+                  <div key={item.key} style={{
+                    display: "flex", gap: "20px",
+                    padding: "20px 0", borderBottom: "1px solid #f0ece6",
+                  }}>
+                    <div style={{
+                      width: "80px", height: "100px", flexShrink: 0,
+                      background: `linear-gradient(160deg, ${item.product.images[0]}, ${item.product.images[1]})`,
+                    }} />
+                    <div style={{ flex: 1 }}>
+                      <div style={{
+                        fontFamily: "'Cormorant Garamond', serif",
+                        fontSize: "16px", fontWeight: "600", color: "#1a1a1a",
+                        marginBottom: "4px",
+                      }}>{item.product.name}</div>
+                      <div style={{
+                        fontFamily: "'Cormorant Garamond', serif",
+                        fontSize: "12px", color: "#aaa",
+                        letterSpacing: "2px", textTransform: "uppercase",
+                        marginBottom: "12px",
+                      }}>Taille {item.size}</div>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                        <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
+                          <button onClick={() => cart.update(item.key, item.qty - 1)}
+                            style={{ background: "none", border: "1px solid #ddd", width: "28px", height: "28px", cursor: "pointer", fontFamily: "'Cormorant Garamond', serif", fontSize: "16px" }}>−</button>
+                          <span style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: "14px" }}>{item.qty}</span>
+                          <button onClick={() => cart.update(item.key, item.qty + 1)}
+                            style={{ background: "none", border: "1px solid #ddd", width: "28px", height: "28px", cursor: "pointer", fontFamily: "'Cormorant Garamond', serif", fontSize: "16px" }}>+</button>
+                        </div>
+                        <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: "16px", fontWeight: "700", color: "#1a1a1a" }}>
+                          {item.product.price * item.qty}€
+                        </div>
+                      </div>
+                    </div>
+                    <button onClick={() => cart.remove(item.key)}
+                      style={{ background: "none", border: "none", cursor: "pointer", color: "#ccc", alignSelf: "flex-start", fontSize: "18px" }}>×</button>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Footer */}
+            {cart.items.length > 0 && (
+              <div style={{ padding: "24px 32px", borderTop: "1px solid #e8e4de" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "20px" }}>
+                  <span style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: "16px", color: "#666" }}>Total</span>
+                  <span style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: "22px", fontWeight: "700", color: "#1a1a1a" }}>{cart.total}€</span>
+                </div>
+                <button
+                  onClick={() => setCheckout(true)}
+                  style={{
+                    width: "100%", padding: "18px",
+                    background: "#1a1a1a", color: "#fff", border: "none",
+                    fontFamily: "'Cormorant Garamond', serif",
+                    fontSize: "13px", letterSpacing: "3px",
+                    textTransform: "uppercase", cursor: "pointer",
+                  }}
+                >Commander</button>
+                <div style={{
+                  textAlign: "center", marginTop: "12px",
+                  fontFamily: "'Cormorant Garamond', serif",
+                  fontSize: "12px", color: "#aaa",
+                }}>Livraison gratuite à partir de 150€</div>
+              </div>
+            )}
+          </>
+        ) : (
+          /* Checkout */
+          <div style={{ padding: "32px", flex: 1, overflowY: "auto" }}>
+            <button onClick={() => setCheckout(false)} style={{
+              background: "none", border: "none", cursor: "pointer",
+              fontFamily: "'Cormorant Garamond', serif",
+              fontSize: "13px", color: "#888", letterSpacing: "2px",
+              textTransform: "uppercase", marginBottom: "32px",
+              display: "flex", gap: "8px", alignItems: "center",
+            }}>← Retour</button>
+
+            <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: "28px", fontWeight: "600", color: "#1a1a1a", marginBottom: "32px" }}>Livraison</div>
+
+            {[["Prénom & Nom", "text"], ["Email", "email"], ["Adresse", "text"], ["Ville", "text"], ["Code postal", "text"]].map(([label, type]) => (
+              <div key={label} style={{ marginBottom: "20px" }}>
+                <label style={{ display: "block", fontFamily: "'Cormorant Garamond', serif", fontSize: "12px", letterSpacing: "2px", color: "#aaa", textTransform: "uppercase", marginBottom: "8px" }}>{label}</label>
+                <input type={type} style={{
+                  width: "100%", padding: "12px 16px",
+                  border: "1px solid #e0dbd4", background: "transparent",
+                  fontFamily: "'Cormorant Garamond', serif", fontSize: "16px", color: "#1a1a1a",
+                  outline: "none",
+                }} />
+              </div>
+            ))}
+
+            <div style={{ marginTop: "32px", paddingTop: "24px", borderTop: "1px solid #e8e4de" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "20px" }}>
+                <span style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: "16px", color: "#666" }}>Total commande</span>
+                <span style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: "22px", fontWeight: "700" }}>{cart.total}€</span>
+              </div>
+              <button style={{
+                width: "100%", padding: "18px",
+                background: "#1a1a1a", color: "#fff", border: "none",
+                fontFamily: "'Cormorant Garamond', serif",
+                fontSize: "13px", letterSpacing: "3px", textTransform: "uppercase", cursor: "pointer",
+              }}>Confirmer la commande</button>
+            </div>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+// ── APP ────────────────────────────────────────────────────────────────────
+export default function App() {
+  const [page, setPage] = useState("home");
+  const [selected, setSelected] = useState(null);
+  const [cartOpen, setCartOpen] = useState(false);
+  const cart = useCart();
+
+  useEffect(() => { window.scrollTo(0, 0); }, [page]);
+
+  return (
+    <div style={{ background: "#faf8f5", minHeight: "100vh" }}>
+      <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,600&display=swap" rel="stylesheet" />
+
+      <Nav page={page} setPage={setPage} cartCount={cart.count} setCartOpen={setCartOpen} />
+
+      {page === "home" && <HomePage setPage={setPage} setSelected={setSelected} cart={cart} />}
+      {page === "catalogue" && <CataloguePage setSelected={setSelected} setPage={setPage} />}
+      {page === "product" && selected && <ProductPage product={selected} cart={cart} setPage={setPage} />}
+
+      <CartDrawer cart={cart} open={cartOpen} onClose={() => setCartOpen(false)} setPage={setPage} />
+    </div>
+  );
+}
